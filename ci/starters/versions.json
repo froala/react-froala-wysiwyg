@@ -1,5 +1,5 @@
 {
-  "_comment": "Versions the starter check uses. 'stable' is the known-good set: a failure there blocks the PR and the release, so only move these after a green 'latest' run. 'latest' is whatever npm has today and only ever reports. Packages are pinned only when the starter already depends on them.",
+  "_comment": "Versions the starter check uses. 'stable' is the known-good set: a failure there blocks the PR and the release, so only move these after a green 'latest' run. 'latest' is whatever npm has today and only ever reports. Packages are pinned only when the starter already depends on them. 'starters' holds pins that differ by starter: create-vite and create-next-app ship different TypeScript majors.",
   "stable": {
     "create-vite": "9.3.4",
     "create-next-app": "16.4.6",
@@ -9,7 +9,12 @@
       "@types/react": "19.3.3",
       "@types/react-dom": "19.3.0",
       "next": "16.4.6",
-      "vite": "8.3.8"
+      "vite": "8.3.8",
+      "@vitejs/plugin-react": "6.3.0"
+    },
+    "starters": {
+      "vite": { "typescript": "7.0.2" },
+      "next": { "typescript": "5.9.3" }
     }
   },
   "latest": {

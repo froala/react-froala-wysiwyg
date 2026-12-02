@@ -69,7 +69,9 @@ function scaffold() {
 function pinVersions() {
   const file = path.join(projectDir, 'package.json');
   const pkg = readJson(file);
-  const wanted = { ...profile.packages };
+  // next-app and next-pages come from the same create-next-app, so they share one entry.
+  const starterKey = args.starter.startsWith('next') ? 'next' : args.starter;
+  const wanted = { ...profile.packages, ...(profile.starters?.[starterKey] || {}) };
 
   if (args.react === '18') {
     Object.assign(wanted, versions.react18);
@@ -110,7 +112,7 @@ function addEditorPage() {
 
 function install() {
   run('npm', ['install', '--no-audit', '--no-fund'], { cwd: projectDir });
-  for (const name of ['react', 'react-dom', 'next', 'vite', 'typescript', 'froala-editor', 'react-froala-wysiwyg']) {
+  for (const name of ['react', 'react-dom', 'next', 'vite', '@vitejs/plugin-react', 'typescript', 'froala-editor', 'react-froala-wysiwyg']) {
     const v = installedVersion(projectDir, name);
     if (v) {
       result.versions[name] = v;
