@@ -11,20 +11,26 @@ permissions:
 
 jobs:
   intent:
-    # Only merged PRs can release, and only the ones that say "release: yes".
+    # Only merged PRs can release, and only when the merge commit message says
+    # "release: yes", the same check angular-froala-wysiwyg uses.
     if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     outputs:
       release: ${{ steps.intent.outputs.release }}
     steps:
-      - name: Validate release intent
+      - name: Check merge commit for release intent
         id: intent
         uses: actions/github-script@v8
         with:
           script: |
-            const pr = context.payload.pull_request;
-            const text = `${pr.title || ''}\n${pr.body || ''}`;
-            const release = /release:\s*yes/i.test(text);
+            const { data: commit } = await github.rest.git.getCommit({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              commit_sha: context.payload.pull_request.merge_commit_sha
+            });
+            const msg = commit.message || '';
+            const release = /release:\s*yes/i.test(msg);
+            core.info(`Merge commit message:\n${msg}`);
             core.setOutput('release', release ? 'true' : 'false');
             core.info(release ? 'Release PR.' : 'Not a release PR. Nothing to release.');
 
@@ -68,20 +74,13 @@ jobs:
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "Releasing version $VERSION"
 
-      - name: Prepare release notes
-        env:
-          # Passed through the environment, never pasted into the script:
-          # release notes contain backticks and quotes.
-          PR_BODY: ${{ github.event.pull_request.body }}
-        run: |
-          printf '%s\n' "$PR_BODY" \
-            | sed -E -e '/^release:[[:space:]]*/Id' -e '/^## Release Notes.*$/Id' \
-            > "$RUNNER_TEMP/release-notes.md"
-
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.PAT }}
           TARGET_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          # Passed through the environment, never pasted into the script:
+          # release notes contain backticks and quotes.
+          RELEASE_NOTES: ${{ github.event.pull_request.body }}
         run: |
           if gh release view "v${VERSION}" > /dev/null 2>&1; then
             echo "::notice::Release v${VERSION} already exists. Nothing to do."
@@ -91,5 +90,5 @@ jobs:
           gh release create "v${VERSION}" \
             --target "$TARGET_SHA" \
             --title "Release ${VERSION}" \
-            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            --notes "$RELEASE_NOTES" \
             --latest

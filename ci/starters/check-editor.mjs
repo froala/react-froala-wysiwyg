@@ -1,5 +1,6 @@
 // Checks one starter project made by create-starter.mjs: TypeScript, production build,
-// then the built app in headless Chrome — the editor and toolbar render, nothing throws,
+// then the built app in headless Chrome — the editor and toolbar render, nothing throws
+// or logs a console error that is not on the allow-list below,
 // and typing reaches the React model.
 //
 //   node check-editor.mjs --starter vite|next-app|next-pages --dir <project dir>
@@ -23,6 +24,11 @@ const port = Number(args.port || 4173);
 const url = `http://127.0.0.1:${port}/`;
 const isNext = args.starter.startsWith('next');
 const TYPED = 'typed-by-ci';
+
+// Console errors fail the check unless they match one of these. A fresh starter logs
+// none, so the list starts empty: add a pattern only for a message a known-good run
+// really logs, with a comment saying where it comes from.
+const ALLOWED_CONSOLE_ERRORS = [];
 
 const result = loadResult(resultFile, { starter: args.starter });
 if (result.steps.some((s) => !s.ok)) {
@@ -127,11 +133,16 @@ async function browser() {
     if (pageErrors.length) {
       throw new Error(`The page threw: ${pageErrors[0]}`);
     }
-    result.consoleErrors = consoleErrors.slice(0, 10);
+
+    const unexpected = consoleErrors.filter((text) => !ALLOWED_CONSOLE_ERRORS.some((re) => re.test(text)));
+    if (unexpected.length) {
+      throw new Error(`The page logged ${unexpected.length} console error(s): ${unexpected[0]}`);
+    }
   } catch (e) {
     await page.screenshot({ path: resultFile.replace(/\.json$/, '.png'), fullPage: true }).catch(() => {});
     throw e;
   } finally {
+    result.consoleErrors = consoleErrors.slice(0, 10);
     await b.close();
   }
 }

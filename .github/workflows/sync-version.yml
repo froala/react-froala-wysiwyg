@@ -98,8 +98,8 @@ jobs:
             exit 0
           fi
 
-          printf 'release: yes\n\n## Release Notes (from primary repo)\n\n%s\n' "$RELEASE_NOTES" \
-            > "$RUNNER_TEMP/pr-body.md"
+          # The body is only the release notes; "release: yes" goes in the merge commit message.
+          printf '%s\n' "$RELEASE_NOTES" > "$RUNNER_TEMP/pr-body.md"
 
           if gh pr view "$BRANCH" --json state -q .state 2>/dev/null | grep -q OPEN; then
             echo "A pull request for $BRANCH is already open."
