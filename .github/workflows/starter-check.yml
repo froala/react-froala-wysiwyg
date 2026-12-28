@@ -88,7 +88,8 @@ jobs:
         with:
           name: wrapper-tarball
           path: ${{ runner.temp }}/pack/*.tgz
-          retention-days: 7
+          # GitHub allows re-runs for 30 days, and a re-run of one job needs this file.
+          retention-days: 30
 
       - name: Work out the matrix
         id: matrix
@@ -127,7 +128,21 @@ jobs:
         working-directory: ci/starters
         run: |
           npm install --no-audit --no-fund
-          npx playwright install --with-deps chromium
+
+          # --with-deps runs apt-get update, which fails when any package source on the
+          # runner does. Chromium needs nothing from Microsoft's, so leave it out.
+          grep -rl 'packages.microsoft.com' /etc/apt/sources.list.d | xargs -r sudo rm -f
+
+          # The other sources and the browser download can fail for a moment too.
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium; then
+              exit 0
+            fi
+            echo "::warning::Installing Chromium failed (attempt $attempt of 3)."
+            sleep 10
+          done
+          echo "::error::Could not install Chromium after 3 attempts."
+          exit 1
 
       - name: Create the starter project
         working-directory: ci/starters
@@ -161,7 +176,8 @@ jobs:
           name: result-${{ matrix.id }}
           path: ${{ runner.temp }}/result/
           if-no-files-found: ignore
-          retention-days: 14
+          # As long as the tarball: a re-run reports on the jobs that passed earlier too.
+          retention-days: 30
 
   report:
     # The one check to mark as required on master: it fails only when a known-good
